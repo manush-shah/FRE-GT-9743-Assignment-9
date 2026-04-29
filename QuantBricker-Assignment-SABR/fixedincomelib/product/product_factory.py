@@ -400,10 +400,29 @@ class ProductFactory:
         # cap_or_floor = ...
         # long_or_short = ...
         # notional = ...
+        strike = kwargs.get("strike", values)
+        cap_or_floor = kwargs.get("cap_or_floor", "cap")
+        long_or_short = kwargs.get("long_or_short", "long")
+        notional = kwargs.get("notional", 1e6)
 
         # TODO:
         # Construct and return ProductRFRCapFloor
-        pass
+        return ProductRFRCapFloor(
+            effective_date,
+            termination_ttd,
+            data_convention.index_str,
+            strike,
+            notional,
+            CapOrFloor.from_string(cap_or_floor),
+            data_convention.acc_period,
+            data_convention.acc_basis,
+            data_convention.payment_offset,
+            data_convention.business_day_convention,
+            data_convention.holiday_convention,
+            LongOrShort.from_string(long_or_short),
+            data_convention.business_day_convention,
+            data_convention.holiday_convention,
+        )
 
 
     ### utilities

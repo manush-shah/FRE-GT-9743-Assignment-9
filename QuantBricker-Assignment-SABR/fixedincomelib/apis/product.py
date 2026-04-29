@@ -320,4 +320,19 @@ def qfCreateProductRFRCapFloor(
 
     # TODO:
     # return ProductRFRCapFloor product
-    pass
+    return ProductRFRCapFloor(
+        Date(effective_date), 
+        TermOrTerminationDate(term_or_termination_date), 
+        on_index,
+        strike,
+        notional, 
+        CapOrFloor.from_string(cap_or_floor),
+        Period(accrual_period),
+        AccrualBasis(accrual_basis),
+        Period(payment_offset),
+        BusinessDayConvention(payment_business_day_convention),
+        HolidayConvention(payment_holiday_convention),
+        LongOrShort.from_string(long_or_short),
+        BusinessDayConvention(business_day_convention),
+        HolidayConvention(holiday_convention),
+    )

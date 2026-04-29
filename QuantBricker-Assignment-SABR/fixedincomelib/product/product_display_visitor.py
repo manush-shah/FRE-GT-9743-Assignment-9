@@ -195,3 +195,18 @@ class ProductDisplayVisitor(ProductVisitor):
         # self.nvps_.append([...])
         # self.nvps_.append([...])
         # ...
+
+        self.nvps_.append(["Effective Date", product.effective_date.ISO()])
+        self.nvps_.append(["Termination Date", product.termination_date.ISO()])
+        self.nvps_.append(["Long or Short", product.long_or_short])
+        self.nvps_.append(["On Index", product.on_index.name()])
+        self.nvps_.append(["Strike", product.strike])
+        self.nvps_.append(["Notional", product.notional])
+        self.nvps_.append(["Cap or Floor", product.cap_or_floor.to_string()])
+        self.nvps_.append(["Accrual Period", product.accrual_period.__str__()])
+        self.nvps_.append(["Accrual Basis", product.accrual_basis.value_str])
+        self.nvps_.append(["Payment Offset", product.payment_offset.__str__()])
+        self.nvps_.append(["Payment Business Day Convention", product.payment_business_day_convention.value_str])
+        self.nvps_.append(["Payment Holiday Convention", product.payment_holiday_convention.value_str])
+        self.nvps_.append(["Number of Caplets", product.num_caplets()])
+        

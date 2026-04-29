@@ -264,16 +264,126 @@ class ValuationEngineRFRCapletFloorlet(ValuationEngineProduct):
         )
         return this_cf
 
-    def get_value_and_cash(self) -> PVCashReport:
+    def get_value_and_cash(self) -> PVCashReport: 
         report = PVCashReport(self.currency_)
         report.set_pv(self.currency_, self.value_)
         report.set_cash(self.currency_, self.cash_)
         return report
 
+class ValuationEngineRFRCapFloor(ValuationEngineProduct):
+    def __init__(self, model: SABRModel, valuation_parameters_collection: ValuationParametersCollection, product: ProductRFRCapFloor, request: ValuationRequest):
+        super().__init__(model, valuation_parameters_collection, product, request)
+
+        self.currency_ = product.currency
+
+        self.effective_date_ = product.effective_date_
+        self.termination_date_ = product.termination_date
+        
+        self.payment_offset_ = product.payment_offset
+        
+        self.sign_ = 1.0 if product.long_or_short == LongOrShort.LONG else -1.0
+        self.notional_ = product.notional
+        self.strike_ = product.strike
+        
+        self.overnight_index_ = product.on_index_
+        
+        self.cap_or_floor_ = product.cap_or_floor_
+        
+        self.accrual_period_ = product.accrual_period_
+        self.accrual_basis_ = product.accrual_basis_
+        
+        self.payment_business_day_convention_ = product.payment_business_day_convention_
+        self.payment_holiday_convention_ = product.payment_holiday_convention_
+        
+        self.business_day_convention_ = product.business_day_convention_
+        self.holiday_convention_ = product.holiday_convention_
+
+        self.caplets_ = product.caplets_
+        
+        self.call_or_put_ = (CallOrPut.CALL if self.cap_or_floor_ == CapOrFloor.CAP else CallOrPut.PUT)
     
+        self.engines = [ValuationEngineRFRCapletFloorlet(model, valuation_parameters_collection, caplet, request) for caplet in self.caplets_]
+
+        self.value_ = 0.0
+        self.cash_ = 0.0
+        self.option_value_ = 0.0
+        self.sabr_result_ = {}
+        self.first_order_risk_ = {}
+
+    
+    @classmethod
+    def val_engine_type(cls)-> str:
+        return  cls.__name__
+    
+   
+    def calculate_value(self):
+        self.value_ = 0.0
+        self.option_value_ = 0.0
+        self.cash_ = 0.0
+        self.sabr_result_ ={}
+
+        for engine in self.engines:
+            engine.calculate_value()
+
+            self.value_ +=engine.value_
+            self.option_value_ += engine.option_value_
+            self.cash_ +=engine.cash_
+
+            key = f"{engine.expiry_date_.ISO()} x {engine.pay_date_.ISO()}"
+            self.sabr_result_[key] = engine.sabr_result_
+    
+    def calculate_first_order_risk(self, gradient=None, scaler = 1, accumulate = False):
+        local_gradient = []
+        self.model_.resize_gradient(local_gradient)
+
+        for i in range(len(local_gradient)):
+            local_gradient[i] = 0.0
+
+        for i, engine in enumerate(self.engines):
+            caplet_gradient = []
+            engine.calculate_first_order_risk(caplet_gradient, scaler, False)
+            
+            for i in range(len(local_gradient)):
+                local_gradient[i] += caplet_gradient[i]
+        
+        if gradient is None:
+            gradient = []
+        self.model.resize_gradient(gradient)
+
+        if accumulate:
+            for i in range(len(gradient)):
+                gradient[i] += local_gradient[i]
+        else:
+            gradient[:] = local_gradient
+        self.first_order_risk_ = gradient
+
+
+    def  create_cash_flows_report(self) -> CashflowsReport:
+        cashflow = CashflowsReport()
+        
+        for i, engine in enumerate(self.engines):
+            val = engine.value_/ engine.df_ if engine.df_ !=0.0 else 0.0
+            cashflow.add_row(
+                i, engine.product_._product_type, engine.val_engine_type(), engine.notional_, engine.sign_, engine.pay_date_, val, engine.value_, engine.df_, 
+                engine.expiry_date_, engine.effective_date_, engine.termination_date_, engine.accrual_, engine.overnight_index_.name(), engine.forward_,
+            )
+       
+        return cashflow
+    
+
+    def get_value_and_cash(self):
+        
+        cash_report = PVCashReport(self.currency_)
+        cash_report.set_pv(self.currency_, self.value_)
+        cash_report.set_cash(self.currency_, self.cash_)
+        
+        return cash_report
+
+
 
 _SABR_ENGINE_MAP = {
     ProductRFRCapletFloorlet._product_type:     ValuationEngineRFRCapletFloorlet,
+    ProductRFRCapFloor._product_type:           ValuationEngineRFRCapFloor,
 }
 
 for prod_type, eng_cls in _SABR_ENGINE_MAP.items():
